@@ -8,6 +8,7 @@
   <a href="https://github.com/drkostas/hevy2garmin/actions/workflows/ci.yml"><img src="https://github.com/drkostas/hevy2garmin/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://pypi.org/project/hevy2garmin/"><img src="https://img.shields.io/pypi/v/hevy2garmin" alt="PyPI"></a>
   <a href="https://pypi.org/project/hevy2garmin/"><img src="https://img.shields.io/pypi/pyversions/hevy2garmin" alt="Python"></a>
+  <a href="https://github.com/drkostas/soma"><img src="https://img.shields.io/badge/part%20of-soma-77c8d1" alt="part of soma"></a>
 </p>
 
 > **0.12.0:** the Python dashboard is gone. The dashboard is the Next.js app in `web/` (Root Directory `web` on Vercel); the PyPI package is the CLI and is deprecated with an end date of **2026-10-31** (#515).
@@ -18,13 +19,17 @@
 </p>
 
 <p align="center">
+  hevy2garmin is part of <a href="https://github.com/drkostas/soma">soma</a>, a self-hosted dashboard for Garmin, Hevy and Strava data.
+</p>
+
+<p align="center">
   <a href="https://hevy2garmin-demo.gkos.dev"><strong>Try the live demo</strong></a>
   &nbsp;·&nbsp;
   <a href="https://hevy-garmin-explainer.vercel.app"><strong>See how it works</strong></a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="800">
+  <img src="docs/screenshots/start.png" alt="The start page. Each group of mountains is one workout, and snow means it is on Garmin" width="800">
 </p>
 
 > **Hevy Pro required.** The Hevy API is only available with a [Hevy Pro](https://hevyapp.com) subscription. Without it, hevy2garmin cannot access your workouts.
@@ -42,11 +47,15 @@ Hevy is great for tracking gym workouts but doesn't sync to Garmin. This tool br
 
 ## Screenshots
 
-| Workouts | Routines |
+| The start page at night | One workout |
 |----------|----------|
-| ![Workouts](docs/screenshots/workouts.png) | ![Routines](docs/screenshots/routines.png) |
-| **Heart rate timeline** | **Exercise mappings** |
-| ![Heart rate timeline](docs/screenshots/hr-chart.png) | ![Exercise mappings](docs/screenshots/mappings.png) |
+| ![The start page at night](docs/screenshots/start-night.png) | ![One workout, a mountain for each exercise](docs/screenshots/workout.png) |
+| **All workouts** | **Routines** |
+| ![All workouts, as towers of plates](docs/screenshots/workouts.png) | ![Routines](docs/screenshots/routines.png) |
+
+The pictures are drawn from your own sets. Snow on a mountain means the workout is on Garmin, yellow
+means it waits, red means it did not arrive, and a white outline is a planned routine. The website is
+light or dark like your device.
 
 These are from the [live demo](https://hevy2garmin-demo.gkos.dev), so they show the
 current dashboard with sample data.
@@ -91,12 +100,12 @@ Sign up at [github.com](https://github.com/signup). You'll use this to sign into
 
 Click **Continue to Dashboard**, then **Visit** to open your app. Bookmark this URL -- it's your dashboard.
 
-The setup page walks you through it: paste your Hevy API key from step 1, then enter your Garmin email and password and click **Connect**.
+The first page asks for both: click **Connect Hevy** and paste your Hevy API key from step 1, then click **Connect Garmin** and enter your Garmin email and password.
 
 - If your Garmin account **does not** have 2FA enabled, you're connected in a second. That's it.
-- If your Garmin account **has 2FA enabled**, Garmin emails you a 6-digit code. A code input appears on the page, paste the code, click **Verify**. Done.
+- If your Garmin account **has 2FA enabled**, Garmin emails you a 6-digit code. A code input appears on the page, paste the code, click **Send the code**. Done.
 
-Then click **Save & Continue**.
+When both are connected, click **Go to your workouts**.
 
 Garmin blocks automated logins from cloud servers (AWS, Azure, Vercel), so hevy2garmin routes the login through a Cloudflare Worker that runs on Cloudflare's edge network. Garmin accepts those IPs, so the whole flow happens in a single click from the dashboard -- no browser tab switching, no URL copying.
 
@@ -104,11 +113,11 @@ Garmin blocks automated logins from cloud servers (AWS, Azure, Vercel), so hevy2
 
 **Step 6: Sync your workouts**
 
-You're on the dashboard. Click **Sync All Workouts** to backfill your history. The app syncs one workout at a time (you can close the page and come back, it picks up where it left off).
+You're on the start page. Click **Sync now**, then **Send all that wait** to backfill your history. The app syncs one workout at a time (you can close the page and come back, it picks up where it left off). To see first what would go, click **Look first, send nothing**.
 
 > **EU users:** If you see an upload consent error, go to [Garmin Connect Settings](https://connect.garmin.com/modern/settings) > scroll to **Data** > enable **Device Upload**. This is a one-time Garmin GDPR requirement.
 
-To keep future workouts syncing automatically, toggle **Auto-sync** on the dashboard. The first time, it asks for a GitHub token so it can schedule the job on your fork: create one with `repo` and `workflow` scopes [here](https://github.com/settings/tokens/new?scopes=repo,workflow&description=hevy2garmin) (set **Expiration** to **No expiration** so it doesn't stop later), paste it into **Settings**, then turn **Auto-sync** on. It syncs new workouts every 2 hours.
+To keep future workouts syncing automatically, open **Settings**. It needs a GitHub token so it can schedule the job on your fork: create one with `repo` and `workflow` scopes [here](https://github.com/settings/tokens/new?scopes=repo,workflow&description=hevy2garmin) (set **Expiration** to **No expiration** so it doesn't stop later), paste it under **GitHub token**, switch **Sync by itself** on and click **Save settings**. It syncs new workouts every 2 hours.
 
 > **Sync timing:** hevy2garmin waits `sync.grace_period_minutes` (default 120)
 > after a workout ends before syncing it automatically, so your Garmin watch
@@ -350,7 +359,7 @@ To run the image without compose, build it with `docker build -t hevy2garmin-web
 
 ### Signing in to Garmin without the Worker
 
-The setup page signs in to Garmin through the shared Cloudflare Worker, because Garmin blocks its sign-in from cloud servers. A self-hosted server on a home connection usually is not blocked. Set `H2G_DIRECT_GARMIN_LOGIN=true` and it runs the Worker's own code in its process instead (`garmin-auth/sso-local`): your email, password, two-factor code and a pasted sign-in ticket then go from your server to Garmin and nowhere else, and `GARMIN_LOGIN_WORKER_URL` is ignored. The two-factor step is held in memory between the password and the code, so this needs one long-running process, which the Docker image is; it does not work on serverless. With Docker, add it under the `web` service's `environment`.
+The setup page signs in to Garmin through the shared Cloudflare Worker, because Garmin blocks its sign-in from cloud servers. A self-hosted server on a home connection usually is not blocked. Set `H2G_DIRECT_GARMIN_LOGIN=true` and it runs the Worker's own code in its process instead (`garmin-auth/sso-local`): your email, password, two-factor code and a pasted sign-in ticket then go from your server to Garmin and nowhere else, and `GARMIN_LOGIN_WORKER_URL` is ignored. The two-factor step is held in memory between the password and the code, so this needs one long-running process, which the Docker image is; it does not work on serverless. With Docker, add it under the `web` service's `environment`. With the flag on, the server also refuses any `fetch` to a `*.workers.dev` host, including one it is redirected to, and the start-up log says `worker block active`. In the browser, a `Content-Security-Policy` header lets the pages' scripts connect, and their forms post, only to your server; it does not stop a link or another navigation.
 
 ### Under a sub-path
 
@@ -521,6 +530,8 @@ or set `merge_activity_types` directly in `config.json`:
 
 ## How It Works
 
+![Three sets checked in Hevy ride to hevy2garmin, get the exercise name that Garmin uses, the heart rate and the calories, and arrive on Garmin](docs/screenshots/way.gif)
+
 1. Pulls workouts from the Hevy API
 2. Maps each exercise to a Garmin FIT SDK category and subcategory (433+ built-in mappings, plus any custom ones you add)
 3. Generates a structured FIT file with timing, sets, reps, weights, and calories
@@ -631,6 +642,12 @@ To test the Postgres backend locally:
 pip install -e ".[dev,cloud]"
 DATABASE_URL=postgresql://user:pass@localhost:5432/hevy2garmin pytest tests/ -v
 ```
+
+## Related projects
+
+- [soma](https://github.com/drkostas/soma) is a self-hosted dashboard for Garmin, Hevy and Strava data.
+- [macro-engine](https://github.com/drkostas/macro-engine) is a self-hosted nutrition tracker.
+- [garmin-auth](https://github.com/drkostas/garmin-auth) signs in to Garmin Connect and keeps the tokens fresh.
 
 ## License
 

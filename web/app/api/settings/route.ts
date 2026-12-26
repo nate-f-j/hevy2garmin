@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { normaliseTimeZone } from "@/lib/timezone";
 import { saveGithubPat } from "@/lib/github";
+import { applyAutoSync, readAutoSync } from "@/lib/auto-sync";
 import { saveConfigKey } from "@/lib/config";
 import { verifySession, SESSION_COOKIE, authEnabled } from "@/lib/auth";
 
@@ -47,7 +48,9 @@ function clampInt(v: unknown, lo: number, hi: number): number | undefined {
  */
 function sanitise(key: string, raw: Obj): Obj {
   const out: Obj = {};
-  if (key === "auto_sync") {
+  if (key === "display_units") {
+    if (raw.weight === "lb" || raw.weight === "kg") out.weight = raw.weight;
+  } else if (key === "auto_sync") {
     if ("enabled" in raw) out.enabled = Boolean(raw.enabled);
     if ("interval_minutes" in raw) {
       const n = Number(raw.interval_minutes);
@@ -80,7 +83,7 @@ function sanitise(key: string, raw: Obj): Obj {
   } else if (key === "user_profile") {
     if ("weight_kg" in raw) {
       const w = Number(raw.weight_kg);
-      if (Number.isFinite(w) && w > 0 && w < 500) out.weight_kg = Math.round(w * 10) / 10;
+      if (Number.isFinite(w) && w > 0 && w < 500) out.weight_kg = Math.round(w * 1000) / 1000;   // 3 dp, so a weight entered in pounds reads back unchanged
     }
     if ("birth_year" in raw) {
       const n = clampInt(raw.birth_year, 1900, 2025);
@@ -123,7 +126,7 @@ function sanitise(key: string, raw: Obj): Obj {
   return out;
 }
 
-const EDITABLE = ["auto_sync", "hr_fusion", "workout_photos", "merge_settings", "user_profile", "timing", "sync_window"];
+const EDITABLE = ["auto_sync", "hr_fusion", "workout_photos", "merge_settings", "user_profile", "timing", "sync_window", "display_units"];
 
 export async function POST(request: Request) {
   // Gate only when a password is configured (prod). With no password set the app
@@ -184,6 +187,19 @@ export async function POST(request: Request) {
 
   try {
     if (githubPat) await saveGithubPat(sql, githubPat);
+    // The automatic sync runs outside this database on Vercel, so a change of it is applied there
+    // before it is stored. Storing it alone left a switch that said "on" while nothing ran.
+    if (changes.auto_sync) {
+      const before = await readAutoSync(sql);
+      const next = {
+        enabled: typeof changes.auto_sync.enabled === "boolean" ? changes.auto_sync.enabled : before.enabled,
+        intervalMinutes: Number(changes.auto_sync.interval_minutes) || before.intervalMinutes,
+      };
+      if (next.enabled !== before.enabled || (next.enabled && next.intervalMinutes !== before.intervalMinutes)) {
+        const applied = await applyAutoSync(sql, next);
+        if (!applied.ok) return NextResponse.json({ error: applied.error }, { status: applied.status });
+      }
+    }
     for (const key of keys) await saveConfigKey(sql, key, changes[key]);
     return NextResponse.json({ ok: true, saved: githubPat ? [...keys, "github_pat"] : keys });
   } catch (err) {
